@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emmax Customer SMS</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--text:#182230;--muted:#667085;--primary:#0b6efd;--border:#e4e7ec;--danger:#d92d20;--success:#079455}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{background:linear-gradient(135deg,#0b6efd,#1649b8);color:#fff;padding:24px 18px 28px}
+.wrap{max-width:980px;margin:auto}.brand{font-size:24px;font-weight:800}.sub{opacity:.88;margin-top:5px}
+nav{display:flex;gap:8px;overflow:auto;margin-top:20px}nav button{border:0;background:#ffffff20;color:#fff;padding:10px 14px;border-radius:10px;font-weight:700;white-space:nowrap;cursor:pointer}nav button.active{background:#fff;color:#1649b8}
+main{padding:18px}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 4px 18px #1018280a;margin-bottom:18px}
+h2,h3{margin:0 0 12px}.hint{color:var(--muted);font-size:13px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:14px}.stat b{display:block;font-size:25px}.stat span{font-size:12px;color:var(--muted)}
+label{font-size:13px;font-weight:700;display:block;margin:12px 0 6px}input,textarea,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px;font:inherit;background:#fff}textarea{min-height:145px;resize:vertical}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.btn{border:0;border-radius:10px;padding:11px 14px;font-weight:800;cursor:pointer}.primary{background:var(--primary);color:#fff}.secondary{background:#eef4ff;color:#1649b8}.danger{background:#fff0ef;color:var(--danger)}.success{background:#e9f8f0;color:var(--success)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--border);font-size:14px}th{font-size:12px;color:var(--muted)}
+.list{max-height:390px;overflow:auto}.empty{padding:30px;text-align:center;color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}.toolbar input{flex:1;min-width:180px}
+.badge{display:inline-block;padding:4px 8px;border-radius:99px;background:#eef4ff;color:#1649b8;font-size:11px;font-weight:800}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 18px 30px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#101828;color:#fff;padding:12px 16px;border-radius:10px;display:none;z-index:10}
+.file{display:none}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+  <div class="brand" id="brand">EMMAX AUTO SPARES & GAS SUPPLIES</div>
+  <div class="sub">Customer SMS Manager — first version</div>
+  <nav>
+    <button class="active" onclick="showTab('dashboard',this)">Dashboard</button>
+    <button onclick="showTab('customers',this)">Customers</button>
+    <button onclick="showTab('compose',this)">Send SMS</button>
+    <button onclick="showTab('settings',this)">Settings</button>
+  </nav>
+</div>
+</header>
+
+<main class="wrap">
+<section id="dashboard">
+  <div class="card">
+    <h2>Welcome 👋</h2>
+    <p class="hint">Keep your customer contacts here, prepare a branded message, then send it using your phone's SMS app. Later, this can be connected to a bulk-SMS API for automatic sending.</p>
+    <div class="stats">
+      <div class="stat"><b id="count">0</b><span>Customers</span></div>
+      <div class="stat"><b id="selectedCount">0</b><span>Selected</span></div>
+      <div class="stat"><b id="chars">0</b><span>Message characters</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Quick start</h3>
+    <div class="toolbar">
+      <button class="btn primary" onclick="showTab('customers',document.querySelectorAll('nav button')[1])">Add customers</button>
+      <button class="btn secondary" onclick="showTab('compose',document.querySelectorAll('nav button')[2])">Write SMS</button>
+      <label class="btn secondary" for="csvFile">Import CSV</label><input id="csvFile" class="file" type="file" accept=".csv,text/csv" onchange="importCSV(event)">
+    </div>
+    <p class="hint" style="margin-top:12px">CSV format: <b>Name,Phone</b>. Example: John,+254712345678</p>
+  </div>
+</section>
+
+<section id="customers" style="display:none">
+  <div class="card">
+    <h2>Customers</h2>
+    <div class="row">
+      <input id="name" placeholder="Customer name">
+      <input id="phone" placeholder="Phone e.g. 0712345678">
+      <button class="btn primary" onclick="addCustomer()">Add</button>
+    </div>
+    <div class="toolbar" style="margin-top:14px">
+      <input id="search" placeholder="Search customers..." oninput="renderCustomers()">
+      <button class="btn secondary" onclick="selectAll(true)">Select all</button>
+      <button class="btn secondary" onclick="selectAll(false)">Clear</button>
+      <button class="btn danger" onclick="deleteSelected()">Delete selected</button>
+    </div>
+  </div>
+  <div class="card list">
+    <table><thead><tr><th></th><th>Name</th><th>Phone</th><th>Status</th></tr></thead>
+    <tbody id="customerRows"></tbody></table>
+    <div id="empty" class="empty">No customers yet.</div>
+  </div>
+</section>
+
+<section id="compose" style="display:none">
+  <div class="grid">
+    <div class="card">
+      <h2>Compose SMS</h2>
+      <label>Message</label>
+      <textarea id="message" placeholder="Type your customer message here..." oninput="updateChars()"></textarea>
+      <div class="hint"><span id="charCount">0</span> characters. A standard SMS is normally limited to 160 characters; longer messages may be split into multiple SMS parts.</div>
+      <label>Recipient mode</label>
+      <select id="recipientMode" onchange="updateRecipientMode()">
+        <option value="selected">Selected customers</option>
+        <option value="all">All customers</option>
+      </select>
+      <div class="toolbar" style="margin-top:14px">
+        <button class="btn primary" onclick="prepareSMS()">Open SMS app for recipients</button>
+        <button class="btn secondary" onclick="insertTemplate()">Insert template</button>
+      </div>
+      <p class="hint" style="margin-top:12px">This first version opens your Android SMS app one recipient at a time. It does not automatically send messages or consume your airtime without your confirmation.</p>
+    </div>
+    <div class="card">
+      <h3>Preview</h3>
+      <div id="preview" style="white-space:pre-wrap;background:#f8fafc;border:1px solid var(--border);padding:14px;border-radius:12px;min-height:160px"></div>
+    </div>
+  </div>
+</section>
+
+<section id="settings" style="display:none">
+  <div class="card">
+    <h2>Organisation settings</h2>
+    <label>Organisation name</label>
+    <input id="orgName" value="EMMAX AUTO SPARES & GAS SUPPLIES">
+    <label>Default signature</label>
+    <input id="signature" value="Thank you for choosing us.">
+    <button class="btn primary" style="margin-top:14px" onclick="saveSettings()">Save settings</button>
+    <p class="hint" style="margin-top:12px">Your data is stored locally in this browser in this first version.</p>
+  </div>
+</section>
+</main>
+<footer>Customer SMS Manager • First version • Built for Android-friendly use</footer>
+<div id="toast"></div>
+
+<script>
+let customers=JSON.parse(localStorage.getItem('emmaxCustomers')||'[]');
+let settings=JSON.parse(localStorage.getItem('emmaxSettings')||'{"org":"EMMAX AUTO SPARES & GAS SUPPLIES","signature":"Thank you for choosing us."}');
+document.getElementById('orgName').value=settings.org;
+document.getElementById('signature').value=settings.signature;
+document.getElementById('brand').textContent=settings.org;
+
+function save(){localStorage.setItem('emmaxCustomers',JSON.stringify(customers));}
+function toast(t){let x=document.getElementById('toast');x.textContent=t;x.style.display='block';setTimeout(()=>x.style.display='none',2200)}
+function showTab(id,btn){document.querySelectorAll('main section').forEach(s=>s.style.display='none');document.getElementById(id).style.display='block';document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');renderAll()}
+function normalisePhone(p){p=(p||'').replace(/[^\d+]/g,'');if(p.startsWith('07'))p='+254'+p.slice(1);if(p.startsWith('01'))p='+254'+p.slice(1);if(p.startsWith('254'))p='+'+p;return p}
+function addCustomer(){let n=document.getElementById('name').value.trim(),p=normalisePhone(document.getElementById('phone').value);if(!n||p.length<10){toast('Enter a name and valid Kenyan phone number');return}customers.push({id:Date.now(),name:n,phone:p,selected:false});save();document.getElementById('name').value='';document.getElementById('phone').value='';renderAll();toast('Customer added')}
+function renderCustomers(){let q=(document.getElementById('search').value||'').toLowerCase();let rows=document.getElementById('customerRows');rows.innerHTML='';let visible=customers.filter(c=>(c.name+' '+c.phone).toLowerCase().includes(q));document.getElementById('empty').style.display=visible.length?'none':'block';visible.forEach(c=>{let tr=document.createElement('tr');tr.innerHTML=`<td><input type="checkbox" ${c.selected?'checked':''} onchange="toggle(${c.id},this.checked)"></td><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td><span class="badge">Customer</span></td>`;rows.appendChild(tr)})}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function toggle(id,v){let c=customers.find(x=>x.id===id);if(c)c.selected=v;save();renderAll()}
+function selectAll(v){customers.forEach(c=>c.selected=v);save();renderAll()}
+function deleteSelected(){let before=customers.length;customers=customers.filter(c=>!c.selected);save();renderAll();toast((before-customers.length)+' customer(s) deleted')}
+function updateChars(){let m=document.getElementById('message').value;document.getElementById('charCount').textContent=m.length;document.getElementById('chars').textContent=m.length;document.getElementById('preview').textContent=m||'Your message preview will appear here.'}
+function insertTemplate(){let org=settings.org;document.getElementById('message').value=`${org}\\nHello [Customer Name], thank you for choosing us. We are available for all your auto spares and gas supply needs. ${settings.signature}`;updateChars()}
+function prepareSMS(){let m=document.getElementById('message').value.trim();if(!m){toast('Write a message first');return}let mode=document.getElementById('recipientMode').value;let rec=mode==='all'?customers:customers.filter(c=>c.selected);if(!rec.length){toast('No recipients selected');return}let i=0;function next(){if(i>=rec.length){toast('Finished opening SMS messages');return}let c=rec[i++];let personalized=m.replace(/\[Customer Name\]/gi,c.name);window.location.href='sms:'+c.phone+'?body='+encodeURIComponent(personalized);setTimeout(next,900)}next()}
+function updateRecipientMode(){let mode=document.getElementById('recipientMode').value;toast(mode==='all'?'All customers selected':'Selected customers only')}
+function saveSettings(){settings={org:document.getElementById('orgName').value.trim()||'EMMAX AUTO SPARES & GAS SUPPLIES',signature:document.getElementById('signature').value.trim()};localStorage.setItem('emmaxSettings',JSON.stringify(settings));document.getElementById('brand').textContent=settings.org;toast('Settings saved')}
+function importCSV(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{let lines=r.result.split(/\r?\n/).filter(Boolean),added=0;lines.forEach((line,i)=>{let parts=line.split(',');if(i===0&&/name/i.test(parts[0])&&/phone/i.test(parts[1]||''))return;let n=(parts[0]||'').trim(),p=normalisePhone((parts[1]||'').trim());if(n&&p.length>=10){customers.push({id:Date.now()+Math.random(),name:n,phone:p,selected:false});added++}});save();renderAll();toast(added+' customers imported')};r.readAsText(f)}
+function renderAll(){document.getElementById('count').textContent=customers.length;document.getElementById('selectedCount').textContent=customers.filter(c=>c.selected).length;renderCustomers();updateChars()}
+renderAll();
+</script>
+</body>
+</html>
